@@ -38,19 +38,30 @@ mkdirSync(`${dir}/report/img`, { recursive: true });
 const browser = await chromium.launch();
 const pg = await browser.newPage();
 await pg.setContent('<canvas id=c></canvas>');
-const crop = async (file, box, out) => {
+const crop = async (file, box, out, marks, dashed) => {
   const b64 = readFileSync(file).toString('base64');
-  const url = await pg.evaluate(async ([b64, box]) => {
+  const url = await pg.evaluate(async ([b64, box, marks, dashed]) => {
     const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
     const c = document.getElementById('c'); c.width = box.w; c.height = box.h;
-    c.getContext('2d').drawImage(img, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+    const g = c.getContext('2d');
+    g.drawImage(img, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+    g.strokeStyle = g.fillStyle = '#e5484d'; g.lineWidth = 2; g.font = '600 12px system-ui,sans-serif'; g.textBaseline = 'middle';
+    marks.forEach((m, i) => {
+      g.setLineDash(dashed ? [6, 4] : []);
+      g.strokeRect(m.x - box.x, m.y - box.y, m.w, m.h);
+      g.setLineDash([]);
+      const tx = Math.max(0, m.x - box.x), ty = Math.max(0, m.y - box.y - 16);
+      g.fillStyle = '#e5484d'; g.fillRect(tx, ty, 18, 16);
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(String(i + 1), tx + 9, ty + 8.5);
+    });
     return c.toDataURL('image/png');
-  }, [b64, box]);
+  }, [b64, box, marks, dashed]);
   writeFileSync(out, Buffer.from(url.split(',')[1], 'base64'));
 };
 const pairs = [];
 for (const r of scans[first].results) {
-  const node = r.violations.flatMap((v) => v.nodes).find((n) => n.box);
+  const rule = r.violations.find((v) => v.nodes.some((n) => n.box));
+  const node = rule?.nodes.find((n) => n.box);
   if (!node || pairs.length >= 12) continue;
   const lastR = scans[last].results.find((x) => x.path === r.path && x.width === r.width);
   const cw = r.width >= 1000 ? 1100 : r.width, ch = r.width >= 1000 ? 560 : 640;
@@ -67,8 +78,10 @@ for (const r of scans[first].results) {
   // Trim the crop to 160px below the fault so short content leaves no empty area.
   box.w = Math.min(cw, dims[0]); box.h = Math.min(ch, dims[1], Math.max(240, node.box.y - box.y + node.box.h + 160));
   box.x = Math.min(box.x, dims[0] - box.w); box.y = Math.min(box.y, dims[1] - box.h);
-  for (const l of Object.keys(shots)) await crop(shots[l], box, `${dir}/report/img/${l}-${name}.png`);
-  pairs.push({ path: r.path, width: r.width, name, fault: info(r.violations[0])[0] });
+  // Outline every faulty element of this rule inside the crop; the later scan reuses the same boxes, dashed.
+  const marks = rule.nodes.filter((n) => n.box && n.box.x < box.x + box.w && n.box.x + n.box.w > box.x && n.box.y < box.y + box.h && n.box.y + n.box.h > box.y).map((n) => n.box);
+  for (const l of Object.keys(shots)) await crop(shots[l], box, `${dir}/report/img/${l}-${name}.png`, marks, l !== first);
+  pairs.push({ path: r.path, width: r.width, name, fault: info(rule)[0], marks: marks.length });
 }
 await browser.close();
 
@@ -84,7 +97,7 @@ const faults = sorted.length ? sorted.map((g) => {
   const [name, why, fix] = info(g.v);
   const ex = g.example;
   return `<article class="card"><h3>${esc(name)} <span class="pill ${g.v.impact === 'critical' || g.v.impact === 'serious' ? 'bad' : 'warn'}"><span aria-hidden="true">${g.v.impact === 'minor' ? '!' : '&#10007;'}</span> ${esc(g.v.impact)}</span></h3>
-<p>${esc(why)}</p><p><strong>How to fix:</strong> ${esc(fix)}</p>
+<p>${esc(why)}</p><p><strong>How to fix:</strong> ${RULES[g.v.id] ? esc(fix) : `<a href="${esc(g.v.helpUrl)}">Read how to fix this (Deque)</a>`}</p>
 <p class="meta">${labels.map((l) => `${word[l]}: ${g.counts[l] || 0}`).join(' &middot; ')} &middot; Pages: ${[...g.pages].map(esc).join(', ')}</p>
 ${ex ? `<p class="meta">Example: <code>${esc(ex.text || ex.html)}</code></p>` : ''}</article>`;
 }).join('') : '<p>No faults found by the automatic scan.</p>';
@@ -99,7 +112,7 @@ const pairHtml = pairs.length ? pairs.map((p, i) => {
   const src = (l) => `img/${l}-${p.name}.png`;
   return `<figure class="pair ${p.width < 1000 ? 'phone' : ''}" data-before="${src(first)}" data-after="${src(last)}"><figcaption><h3>${esc(p.fault)}: ${esc(p.path)} at ${p.width}px</h3>
 ${two ? `<div class="flip" role="group" aria-label="Show ${word[first].toLowerCase()} or ${word[last].toLowerCase()}"><button type="button" aria-pressed="true" data-v="before">${word[first]}</button><button type="button" aria-pressed="false" data-v="after">${word[last]}</button></div>` : ''}</figcaption>
-<img src="${src(first)}" alt="Crop of ${esc(p.path)} at ${p.width}px wide, around the first fault, ${word[first].toLowerCase()}" data-alt="${two ? `Same crop, ` : ''}${word[last].toLowerCase()}"></figure>`;
+<img src="${src(first)}" alt="Crop of ${esc(p.path)} at ${p.width}px wide with ${p.marks} numbered outline${p.marks === 1 ? '' : 's'} around the fault${p.marks === 1 ? '' : 's'}, ${word[first].toLowerCase()}" data-alt="${two ? `Same crop, ` : ''}${word[last].toLowerCase()}"></figure>`;
 }).join('') : '<p>No fault close-ups to show.</p>';
 
 writeFileSync(`${dir}/report/index.html`, `<!doctype html>
@@ -111,7 +124,7 @@ writeFileSync(`${dir}/report/index.html`, `<!doctype html>
 <a class="skip" href="#main">Skip to the report</a>
 <header class="band"><div class="wrap">${logo}
 <h1>Accessibility report</h1>
-<p class="meta">${esc(site)} &middot; ${date} &middot; ${pages.length} page${pages.length === 1 ? '' : 's'} (${pages.map(esc).join(', ')}) &middot; widths ${widths.join(', ')}px &middot; rules: WCAG 2.0 and 2.1, levels A and AA</p></div></header>
+<p class="meta">${esc(site)} &middot; ${date} &middot; ${pages.length} page${pages.length === 1 ? '' : 's'} (${pages.map(esc).join(', ')}) &middot; widths ${widths.join(', ')}px &middot; rules: WCAG 2.0 and 2.1, levels A and AA${scans[first].bestPractice ? ', plus axe best-practice rules' : ''}</p></div></header>
 <main id="main" class="wrap">
 <section aria-labelledby="h-nums"><h2 id="h-nums">Faults found</h2><div class="hero">${hero}</div></section>
 <section aria-labelledby="h-score"><h2 id="h-score">Score by page</h2><div class="scroll" role="region" aria-label="Score table" tabindex="0">${score}</div></section>

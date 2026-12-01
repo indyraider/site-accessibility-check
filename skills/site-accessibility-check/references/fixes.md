@@ -42,9 +42,9 @@ Attach it to `document` (not only the panel) when focus may still be on the open
 - `button-name`: give the button text or `aria-label="Close menu"`. Icon-only buttons need the label.
 - `link-name`: link text that says where it goes; for icon links add `aria-label`. Avoid "click here".
 - `label`: `<label for="email">Email</label>` with a matching `id`, or wrap the input. A placeholder is not a label.
-- `heading-order`: one `h1`, then step down one level at a time. Pick levels by structure and style them with CSS.
-- `landmark-one-main`: wrap the page content in exactly one `<main>`.
-- `region`: put visible content inside `header`, `nav`, `main`, `aside` or `footer`. Cookie banners and skip links too.
+- `heading-order` (only with --best-practice): one `h1`, then step down one level at a time. Pick levels by structure and style them with CSS.
+- `landmark-one-main` (only with --best-practice): wrap the page content in exactly one `<main>`.
+- `region` (only with --best-practice): put visible content inside `header`, `nav`, `main`, `aside` or `footer`. Cookie banners and skip links too.
 - `document-title` and `html-has-lang`: a unique `<title>` per page and `<html lang="en">` (or the right code).
 - `aria-*` basics: use native elements first. Every `aria-controls`/`aria-labelledby` must point to an id that exists; only use attributes the role allows; `aria-hidden="true"` must never sit on or around focusable elements.
 - `nested-interactive`: never put a link or button inside another. Make a card's outer element a plain container with one real link inside (stretch it with CSS if the whole card should be clickable).

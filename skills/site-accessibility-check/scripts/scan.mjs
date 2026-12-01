@@ -1,4 +1,5 @@
 // Scans pages with axe-core (WCAG 2.0/2.1 A and AA) at each width and saves screenshots.
+// Add --best-practice to include axe's best-practice rules (heading-order, landmark-one-main, region ...).
 // node scan.mjs --base URL --pages "/,/about" | --pages-file pages.json --label before|after|live --out DIR [--widths 1440,390] [--delay ms]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -9,6 +10,7 @@ if (!a.base || !a.out) { console.error('usage: scan.mjs --base URL --pages "/,/x
 const label = a.label || 'before';
 const widths = String(a.widths || '1440,390').split(',').map(Number);
 const pages = pageList(a);
+const tags = a['best-practice'] ? [...TAGS, 'best-practice'] : TAGS;
 const dir = `${a.out}/${label}`;
 mkdirSync(dir, { recursive: true });
 
@@ -39,7 +41,7 @@ for (const width of widths) {
           };
         }),
       }));
-    }, TAGS);
+    }, tags);
     const file = `${width}-${slug(path)}.png`;
     await page.screenshot({ path: `${dir}/${file}`, fullPage: true });
     const count = violations.reduce((s, v) => s + v.count, 0);
@@ -50,4 +52,4 @@ for (const width of widths) {
   await ctx.close();
 }
 await browser.close();
-writeFileSync(`${dir}/scan.json`, JSON.stringify({ label, base: a.base, date: new Date().toISOString(), widths, results }, null, 1));
+writeFileSync(`${dir}/scan.json`, JSON.stringify({ label, bestPractice: !!a['best-practice'], base: a.base, date: new Date().toISOString(), widths, results }, null, 1));

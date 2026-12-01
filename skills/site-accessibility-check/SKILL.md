@@ -20,7 +20,7 @@ Scans pages with axe-core (WCAG 2.0 and 2.1, levels A and AA), tests keyboard fo
 2. **Set up once**: `npm install && npx playwright install chromium` in this skill folder. Needs Node 18+. Check `npm run selftest` passes if anything looks wrong.
 3. **Baseline scan**, label `before`:
    `node scripts/scan.mjs --base URL --pages "/,/about" --label before --out ./a11y-out`
-   Add `--pages-file pages.json` (a JSON array of paths) for long lists, `--widths 1440,390` is the default. It scrolls each page to the bottom first, uses reduced motion, and saves a full-page screenshot.
+   Add `--pages-file pages.json` (a JSON array of paths) for long lists, `--widths 1440,390` is the default. `--best-practice` also runs axe's best-practice rules (heading-order, landmark-one-main, region); it is off by default. It scrolls each page to the bottom first, uses reduced motion, and saves a full-page screenshot.
 4. **Keyboard test** at 390px wide:
    `node scripts/keys.mjs --base URL --pages "/,/about" --label before --out ./a11y-out [--open "css selector" ...]`
    It finds buttons that are really on screen with `aria-expanded`, `aria-controls` or `aria-haspopup` and clicks each. Modal panels (dialog, `aria-modal`, `<dialog>`, or covering 60% of the screen) get PASS/FAIL: Shift+Tab then Tab (items + 2) times must keep focus inside, Escape must close the panel and return focus to the opener (a Shift+Tab right after opening that escapes is the common real fault), while inline accordions and dropdowns are reported as INFO and never fail.

@@ -63,6 +63,7 @@ h3+.scroll,h3+table{margin-top:6px}
 details.quiet{margin:10px 0;color:var(--text2)}details.quiet summary{cursor:pointer;min-height:44px;display:flex;align-items:center}details.quiet ul{margin:0 0 10px;padding-left:20px}
 /* phone crops show at their real size */
 .pair.phone img{max-width:390px}
+p a{color:var(--cyan);text-decoration:underline;text-underline-offset:2px}
 footer{border-top:1px solid var(--border);margin-top:40px}
 @media(max-width:600px){.stat b{font-size:30px}th,td{padding:8px 10px}}
 `;
