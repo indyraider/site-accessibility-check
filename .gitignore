@@ -1,0 +1,5 @@
+node_modules/
+.review/
+a11y-out/
+scan-output/
+*.log

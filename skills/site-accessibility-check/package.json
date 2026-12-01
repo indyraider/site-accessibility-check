@@ -1,0 +1,12 @@
+{
+  "name": "site-accessibility-check",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "selftest": "node scripts/selftest.mjs"
+  },
+  "dependencies": {
+    "axe-core": "^4.14.1",
+    "playwright": "^1.65.1"
+  }
+}

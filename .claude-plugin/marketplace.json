@@ -1,0 +1,11 @@
+{
+  "name": "site-accessibility-check",
+  "owner": { "name": "Tideswell" },
+  "plugins": [
+    {
+      "name": "site-accessibility-check",
+      "source": "./",
+      "description": "Scan any website for accessibility faults (WCAG 2.1 A/AA), test keyboard focus in menus and dialogs, and get a before/after report."
+    }
+  ]
+}

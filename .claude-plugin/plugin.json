@@ -1,0 +1,8 @@
+{
+  "name": "site-accessibility-check",
+  "description": "Scan any website for accessibility faults (WCAG 2.1 A/AA), test keyboard focus in menus and dialogs, and get a before/after report.",
+  "version": "0.1.0",
+  "author": { "name": "Tideswell" },
+  "license": "MIT",
+  "keywords": ["accessibility", "a11y", "wcag", "axe-core", "playwright"]
+}
