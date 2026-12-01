@@ -64,7 +64,8 @@ for (const r of scans[first].results) {
     shots[l] = f;
   }
   const dims = await pg.evaluate(async (b64) => { const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); return [i.width, i.height]; }, readFileSync(shots[first]).toString('base64'));
-  box.w = Math.min(cw, dims[0]); box.h = Math.min(ch, dims[1]);
+  // Trim the crop to 160px below the fault so short content leaves no empty area.
+  box.w = Math.min(cw, dims[0]); box.h = Math.min(ch, dims[1], Math.max(240, node.box.y - box.y + node.box.h + 160));
   box.x = Math.min(box.x, dims[0] - box.w); box.y = Math.min(box.y, dims[1] - box.h);
   for (const l of Object.keys(shots)) await crop(shots[l], box, `${dir}/report/img/${l}-${name}.png`);
   pairs.push({ path: r.path, width: r.width, name, fault: info(r.violations[0])[0] });
@@ -87,15 +88,16 @@ const faults = sorted.length ? sorted.map((g) => {
 <p class="meta">${labels.map((l) => `${word[l]}: ${g.counts[l] || 0}`).join(' &middot; ')} &middot; Pages: ${[...g.pages].map(esc).join(', ')}</p>
 ${ex ? `<p class="meta">Example: <code>${esc(ex.text || ex.html)}</code></p>` : ''}</article>`;
 }).join('') : '<p>No faults found by the automatic scan.</p>';
-const keyRows = (l) => (keys[l]?.results || []).map((k) => {
-  const ok = k.panelFound && k.trapped && k.closesOnEscape && k.focusReturns;
+const keyRows = (l) => (keys[l]?.results || []).filter((k) => k.kind === 'modal' || !k.panelFound).map((k) => {
+  const ok = k.trapped && k.closesOnEscape && k.focusReturns;
   return `<tr><th scope="row">${esc(k.opener)}<br><span class="meta">${esc(k.path)}</span></th><td>${k.panelFound ? (ok ? '<span class="pill ok"><span aria-hidden="true">&#10003;</span> Pass</span>' : '<span class="pill bad"><span aria-hidden="true">&#10007;</span> Fail</span>') : '<span class="pill warn"><span aria-hidden="true">!</span> No panel found</span>'}</td><td>${k.steps.map(esc).join('<br>')}</td></tr>`;
 }).join('');
-const keyHtml = Object.keys(keys).length ? Object.keys(keys).map((l) => `<h3>${word[l]}</h3><div class="scroll" role="region" aria-label="Keyboard results, ${word[l].toLowerCase()}" tabindex="0"><table><thead><tr><th scope="col">Opener</th><th scope="col">Result</th><th scope="col">What happened</th></tr></thead><tbody>${keyRows(l) || '<tr><td colspan="3">No menu, filter or dialog openers found.</td></tr>'}</tbody></table></div>`).join('') : '<p>The keyboard test was not run.</p>';
+const discs = (l) => (keys[l]?.results || []).filter((k) => k.kind === 'disclosure');
+const keyHtml = Object.keys(keys).length ? Object.keys(keys).map((l) => `<h3>${word[l]}</h3><div class="scroll" role="region" aria-label="Keyboard results, ${word[l].toLowerCase()}" tabindex="0"><table><thead><tr><th scope="col">Opener</th><th scope="col">Result</th><th scope="col">What happened</th></tr></thead><tbody>${keyRows(l) || '<tr><td colspan="3">No modal menu, filter or dialog found.</td></tr>'}</tbody></table></div>${discs(l).length ? `<details class="quiet"><summary>Checked, no trap needed (${discs(l).length})</summary><p>These open inline (accordions, dropdowns) and do not need to hold focus. Check that Escape or the button closes them.</p><ul>${discs(l).map((k) => `<li>${esc(k.opener)} <span class="meta">${esc(k.path)}</span></li>`).join('')}</ul></details>` : ''}`).join('') : '<p>The keyboard test was not run.</p>';
 const pairHtml = pairs.length ? pairs.map((p, i) => {
   const two = first !== last;
   const src = (l) => `img/${l}-${p.name}.png`;
-  return `<figure class="pair" data-before="${src(first)}" data-after="${src(last)}"><figcaption><h3>${esc(p.fault)}: ${esc(p.path)} at ${p.width}px</h3>
+  return `<figure class="pair ${p.width < 1000 ? 'phone' : ''}" data-before="${src(first)}" data-after="${src(last)}"><figcaption><h3>${esc(p.fault)}: ${esc(p.path)} at ${p.width}px</h3>
 ${two ? `<div class="flip" role="group" aria-label="Show ${word[first].toLowerCase()} or ${word[last].toLowerCase()}"><button type="button" aria-pressed="true" data-v="before">${word[first]}</button><button type="button" aria-pressed="false" data-v="after">${word[last]}</button></div>` : ''}</figcaption>
 <img src="${src(first)}" alt="Crop of ${esc(p.path)} at ${p.width}px wide, around the first fault, ${word[first].toLowerCase()}" data-alt="${two ? `Same crop, ` : ''}${word[last].toLowerCase()}"></figure>`;
 }).join('') : '<p>No fault close-ups to show.</p>';
@@ -114,7 +116,7 @@ writeFileSync(`${dir}/report/index.html`, `<!doctype html>
 <section aria-labelledby="h-nums"><h2 id="h-nums">Faults found</h2><div class="hero">${hero}</div></section>
 <section aria-labelledby="h-score"><h2 id="h-score">Score by page</h2><div class="scroll" role="region" aria-label="Score table" tabindex="0">${score}</div></section>
 <section aria-labelledby="h-rules"><h2 id="h-rules">Faults by type</h2>${faults}</section>
-<section aria-labelledby="h-keys"><h2 id="h-keys">Keyboard test</h2><p>Each menu, filter or panel is opened at phone width. Tab and Shift+Tab are pressed past its last item to see whether focus stays inside. Escape should close it and return focus to the opener. A panel that is not meant to be modal may legitimately let focus leave, so read each failure in context.</p>${keyHtml}</section>
+<section aria-labelledby="h-keys"><h2 id="h-keys">Keyboard test</h2><p>Each menu, filter or panel is opened at phone width. Tab and Shift+Tab are pressed past its last item to see whether focus stays inside. Escape should close it and return focus to the opener. Only modal panels (dialogs, drawers) must hold focus; inline accordions and dropdowns are listed separately as not needing a trap.</p>${keyHtml}</section>
 <section aria-labelledby="h-pairs"><h2 id="h-pairs">${first === last ? 'Where the faults are' : 'Before and after'}</h2>${pairHtml}</section>
 <section aria-labelledby="h-note"><h2 id="h-note">What an automatic check cannot find</h2>${NOTE}</section>
 </main>

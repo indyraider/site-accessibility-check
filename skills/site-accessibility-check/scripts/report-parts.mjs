@@ -17,7 +17,7 @@ export const RULES = {
   'link-in-text-block': ['Link not distinguishable from text', 'People who cannot see colour differences cannot find links inside paragraphs.', 'Underline links in running text, or give them a 3 to 1 contrast against the text around them.'],
 };
 
-export const NOTE = `<p>Automatic checks find roughly a third of accessibility problems. They cannot judge whether alt text is accurate, whether the reading order makes sense, whether a form can be completed, or whether a video needs captions.</p>
+export const NOTE = `<p>Automatic checks find only some accessibility problems. They cannot judge whether alt text is accurate, whether the reading order makes sense, whether a form can be completed, or whether a video needs captions.</p>
 <p>A person should still go through the key pages with the keyboard alone (Tab, Shift+Tab, Enter, Escape) and with a screen reader such as VoiceOver, NVDA or TalkBack before calling a site accessible.</p>`;
 
 export const JS = `document.querySelectorAll('.pair').forEach(function(f){var img=f.querySelector('img');var first=img.alt;f.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){var a=b.dataset.v==='after';img.src=a?f.dataset.after:f.dataset.before;img.alt=a?img.dataset.alt:first;f.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))})})})});`;
@@ -27,8 +27,8 @@ export const CSS = `
 @media(prefers-color-scheme:light){:root{--page:#fafafa;--surface:#ffffff;--surface2:#f4f4f5;--border:oklch(0.90 0 0);--hair:oklch(0 0 0 / 6%);--text:oklch(0.245 0 0);--text2:oklch(0.470 0 0);--text3:oklch(0.600 0 0);--cyan:#007A85;--deep:#006872;--rose:oklch(0.50 0.19 27);--green:oklch(0.45 0.13 150);--amber:oklch(0.47 0.10 68);--wordmark:#1f1f1f}}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--page);color:var(--text);font:14px/1.55 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
-.band{padding:24px max(16px,env(safe-area-inset-left)) 24px max(16px,env(safe-area-inset-right))}
-.wrap{max-width:1040px;margin:0 auto}main.wrap{padding:0 max(16px,env(safe-area-inset-left))}
+.band{padding:24px 0}
+.wrap{max-width:1040px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left)) 0 max(16px,env(safe-area-inset-right))}
 header.band{border-bottom:1px solid var(--border)}
 .logo{display:block;width:auto;margin-bottom:20px}.logo path[fill="#E6E6E6"]{fill:var(--wordmark)}.logo path[fill="#1AE4E4"]{fill:var(--cyan)}
 h1{font-size:24px;font-weight:600;letter-spacing:-.01em;margin:0 0 6px}
@@ -60,6 +60,9 @@ h3+.scroll,h3+table{margin-top:6px}
 .flip button{font:inherit;font-weight:500;min-height:44px;min-width:88px;padding:0 18px;border:0;background:var(--surface);color:var(--text);cursor:pointer}
 .flip button[aria-pressed=true]{background:var(--cyan);color:var(--page)}
 .flip button:focus-visible{outline-offset:-3px}
+details.quiet{margin:10px 0;color:var(--text2)}details.quiet summary{cursor:pointer;min-height:44px;display:flex;align-items:center}details.quiet ul{margin:0 0 10px;padding-left:20px}
+/* phone crops show at their real size */
+.pair.phone img{max-width:390px}
 footer{border-top:1px solid var(--border);margin-top:40px}
 @media(max-width:600px){.stat b{font-size:30px}th,td{padding:8px 10px}}
 `;

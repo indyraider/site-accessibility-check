@@ -6,7 +6,7 @@ Ratio = (L1 + 0.05) / (L2 + 0.05), where L1 is the lighter colour's relative lum
 Luminance L = 0.2126 R + 0.7152 G + 0.0722 B, with each channel c (0 to 1) converted by c <= 0.04045 ? c/12.92 : ((c+0.055)/1.055)^2.4.
 Targets: 4.5:1 for normal text, 3:1 for large text (18.66px bold or 24px) and for UI borders and icons.
 
-When the faint text is "text colour at N% opacity" (for example a utility class like `text-black/40` or `opacity: .4`), raise only that number until the ratio passes (for the usual dark text on a light page, 70% is typically enough). Do not touch size, weight, hue or spacing. Prove it with a script: diff the changed files and assert that every changed line differs from its old line only by the opacity number.
+When the faint text is "text colour at N% opacity" (for example a utility class like `text-black/40` or `opacity: .4`), raise only that number in steps and re-run the scan until the ratio passes. Do not touch size, weight, hue or spacing. Prove it with a script: diff the changed files and assert that every changed line differs from its old line only by the opacity number.
 
 Exempt by the rules: placeholder text in empty inputs, disabled controls, purely decorative text, and logos. Do not "fix" those.
 

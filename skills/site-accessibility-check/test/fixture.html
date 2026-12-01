@@ -11,16 +11,27 @@
   #menu { display: none; padding: 8px; border: 1px solid #888; margin-top: 8px; }
   #menu.open { display: block; }
   #menu a { display: block; padding: 10px 0; }
+  #drawer { position: fixed; top: 0; right: 0; width: 80%; height: 100%; background: #fff; border-left: 1px solid #888; padding: 16px; transform: translateX(100%); z-index: 5; }
+  #drawer.open { transform: none; }
+  #drawer a, #drawer button { display: block; min-height: 44px; margin-bottom: 8px; font: inherit; }
   @media (max-width: 600px) { .menu-btn { display: inline-block; } }
 </style>
 </head>
 <body>
 <header>
   <button class="menu-btn" id="open" aria-expanded="false" aria-controls="menu">Menu</button>
-  <div id="menu"><a href="#one">One</a><a href="#two">Two</a><a href="#three">Three</a></div>
+  <div id="menu" role="dialog" aria-modal="true" aria-label="Site menu"><a href="#one">One</a><a href="#two">Two</a><a href="#three">Three</a></div>
 </header>
+<div id="drawer" role="dialog" aria-modal="true" aria-label="Filters" tabindex="-1">
+  <button type="button" id="close">Close</button>
+  <button type="button" aria-expanded="false" aria-controls="brand">Brand</button><div id="brand" hidden>Brand options</div>
+  <a href="#a">Rods</a><a href="#b">Reels</a>
+</div>
 <main>
   <h1>Fixture page</h1>
+  <button type="button" id="filters" aria-expanded="false" aria-controls="drawer" style="min-height:44px">Filters</button>
+  <button type="button" id="acc-btn" aria-expanded="false" aria-controls="acc" style="min-height:44px">Details</button>
+  <div id="acc" hidden>More details here.</div>
   <p class="faint">This faint grey sentence is hard to read against the white page.</p>
   <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='80'%3E%3Crect width='200' height='80' fill='%23ccc'/%3E%3C/svg%3E" width="200" height="80">
 </main>
@@ -30,6 +41,28 @@
   const set = (open) => { menu.classList.toggle('open', open); btn.setAttribute('aria-expanded', open); };
   btn.addEventListener('click', () => set(!menu.classList.contains('open')));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.classList.contains('open')) { set(false); btn.focus(); } });
+
+  // Accordion: no trap needed.
+  const accBtn = document.getElementById('acc-btn');
+  accBtn.addEventListener('click', () => { const o = accBtn.getAttribute('aria-expanded') !== 'true'; accBtn.setAttribute('aria-expanded', o); document.getElementById('acc').hidden = !o; });
+  // Correct modal drawer: focus in, Tab trap, Escape closes, focus returns.
+  const drawer = document.getElementById('drawer'), fbtn = document.getElementById('filters');
+  const items = () => [...drawer.querySelectorAll('a[href],button')].filter((e) => e.offsetParent !== null);
+  const setD = (o) => { drawer.classList.toggle('open', o); fbtn.setAttribute('aria-expanded', o); if (o) drawer.focus(); else fbtn.focus(); };
+  fbtn.addEventListener('click', () => setD(true));
+  document.getElementById('close').addEventListener('click', () => setD(false));
+  document.addEventListener('keydown', (e) => {
+    if (!drawer.classList.contains('open')) return;
+    if (e.key === 'Escape') return setD(false);
+    if (e.key !== 'Tab') return;
+    const l = items(), first = l[0], last = l[l.length - 1], act = document.activeElement;
+    const off = act === drawer || !drawer.contains(act);
+    if (e.shiftKey && (off || act === first)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (off || act === last)) { e.preventDefault(); first.focus(); }
+  });
+  // Brand accordion inside the closed drawer must not be tested as an opener.
+  const bb = drawer.querySelector('[aria-controls=brand]');
+  bb.addEventListener('click', () => { const o = bb.getAttribute('aria-expanded') !== 'true'; bb.setAttribute('aria-expanded', o); document.getElementById('brand').hidden = !o; });
 </script>
 </body>
 </html>

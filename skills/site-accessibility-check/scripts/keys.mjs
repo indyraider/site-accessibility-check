@@ -1,4 +1,5 @@
-// Keyboard test at 390px wide: opens each menu/filter/drawer/dialog opener and checks Tab/Shift+Tab stay inside, Escape closes and returns focus.
+// Keyboard test at 390px wide. Opens each menu/filter/drawer/dialog opener. Modal panels must trap Tab/Shift+Tab, close on Escape and return focus.
+// Disclosures (accordions, dropdowns) need no trap and are reported as INFO.
 // node keys.mjs --base URL --pages "/,/x" --out DIR [--label before] [--open "css selector" ...]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -9,13 +10,22 @@ if (!a.base || !a.out) { console.error('usage: keys.mjs --base URL --pages "/,/x
 const label = a.label || 'before';
 const extra = [].concat(a.open || []).filter((s) => s !== true);
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+const DIALOGLIKE = '[role=dialog],[aria-modal=true],dialog';
 
-/** Runs in the page. Tags visible openers with data-a11y-opener and returns their names. */
+// One visibility rule for every step. A drawer slid off-screen, inert or aria-hidden is not shown.
+// atTop=true skips the vertical viewport test, so openers lower on the page still count (horizontal off-screen still excludes).
+const SHOWN = `window.__shown = (el, atTop) => {
+  if (!el || !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false;
+  const r = el.getBoundingClientRect();
+  if (r.width <= 0 || r.height <= 0 || r.right <= 0 || r.left >= innerWidth) return false;
+  if (!atTop && (r.bottom <= 0 || r.top >= innerHeight)) return false;
+  return !el.closest('[inert],[aria-hidden="true"]');
+};`;
+
 const tagOpeners = (extraSelectors) => {
-  const vis = (el) => el.checkVisibility() && el.getBoundingClientRect().width > 0;
   const found = [...document.querySelectorAll('button[aria-expanded],button[aria-controls],button[aria-haspopup],[role=button][aria-expanded],[role=button][aria-haspopup]')];
   for (const s of extraSelectors) found.push(...document.querySelectorAll(s));
-  return [...new Set(found)].filter(vis).map((el, i) => {
+  return [...new Set(found)].filter((el) => window.__shown(el, true)).map((el, i) => {
     el.setAttribute('data-a11y-opener', i);
     return (el.getAttribute('aria-label') || el.textContent || el.id || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 50);
   });
@@ -23,6 +33,7 @@ const tagOpeners = (extraSelectors) => {
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext(contextOptions(390));
+await ctx.addInitScript(SHOWN);
 const page = await ctx.newPage();
 const results = [];
 for (const path of pageList(a)) {
@@ -33,22 +44,37 @@ for (const path of pageList(a)) {
   for (let i = 0; i < names.length; i++) {
     await visit(page, url);
     await page.evaluate(tagOpeners, extra);
-    const opener = page.locator(`[data-a11y-opener="${i}"]`);
-    const rec = { path, opener: names[i], panelFound: false, trapped: false, escapedAt: null, closesOnEscape: false, focusReturns: false, steps: [] };
-    await opener.click({ timeout: 5000 }).catch(() => {});
+    const rec = { path, opener: names[i], kind: 'none', panelFound: false, trapped: false, escapedAt: null, closesOnEscape: false, focusReturns: false, steps: [] };
+    // Remember what was shown before the click, so a different, already-open dialog is never mistaken for this panel.
+    await page.evaluate(([sel, idx, dl]) => {
+      document.querySelectorAll(dl).forEach((e) => window.__shown(e) && e.setAttribute('data-a11y-before', ''));
+      const sib = document.querySelector(`[data-a11y-opener="${idx}"]`).nextElementSibling;
+      if (sib && window.__shown(sib)) sib.setAttribute('data-a11y-before', '');
+    }, [FOCUSABLE, i, DIALOGLIKE]);
+    await page.locator(`[data-a11y-opener="${i}"]`).click({ timeout: 5000 }).catch(() => {});
     await sleep(500);
-    // Panel = what the opener controls, else an open dialog, else the next sibling. Marked so later steps can find it.
-    const info = await page.evaluate(([sel, idx]) => {
-      const vis = (el) => el && el.checkVisibility() && el.getBoundingClientRect().width > 0;
+    const info = await page.evaluate(([sel, idx, dl]) => {
       const op = document.querySelector(`[data-a11y-opener="${idx}"]`);
+      const shown = window.__shown;
       const byId = document.getElementById(op.getAttribute('aria-controls') || '');
-      const panel = [byId, ...document.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open]'), op.nextElementSibling].find(vis);
+      const fresh = (e) => shown(e) && !e.hasAttribute('data-a11y-before');
+      const panel = (shown(byId) && byId) || [...document.querySelectorAll(dl)].find(fresh) || (fresh(op.nextElementSibling) && op.nextElementSibling) || null;
       if (!panel) return null;
       panel.setAttribute('data-a11y-panel', '');
-      return { items: [...panel.querySelectorAll(sel)].filter((e) => e.checkVisibility()).length };
-    }, [FOCUSABLE, i]);
+      const r = panel.getBoundingClientRect();
+      const w = Math.min(r.right, innerWidth) - Math.max(r.left, 0), h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
+      const modal = panel.matches('[role=dialog],[aria-modal=true],dialog') || (w * h) / (innerWidth * innerHeight) >= 0.6;
+      return { modal, items: [...panel.querySelectorAll(sel)].filter((e) => shown(e)).length };
+    }, [FOCUSABLE, i, DIALOGLIKE]);
     if (!info) { rec.steps.push('no panel found after click'); results.push(rec); console.log(`SKIP ${path} "${names[i]}" (no panel found)`); continue; }
     rec.panelFound = true;
+    if (!info.modal) {
+      rec.kind = 'disclosure';
+      rec.steps.push('No trap needed; check that Escape or the button closes it.');
+      results.push(rec); console.log(`INFO ${path} "${names[i]}" disclosure (no trap needed; check that Escape or the button closes it)`);
+      continue;
+    }
+    rec.kind = 'modal';
     const where = () => page.evaluate(() => {
       const p = document.querySelector('[data-a11y-panel]'); const ae = document.activeElement;
       return { inside: !!p && p.contains(ae), label: (ae?.getAttribute?.('aria-label') || ae?.textContent || ae?.tagName || '').trim().slice(0, 30) };
@@ -69,7 +95,7 @@ for (const path of pageList(a)) {
     const end = await page.evaluate((idx) => {
       const p = document.querySelector('[data-a11y-panel]');
       const op = document.querySelector(`[data-a11y-opener="${idx}"]`);
-      return { closed: !p || !p.checkVisibility(), back: document.activeElement === op };
+      return { closed: !window.__shown(p) || op.getAttribute('aria-expanded') === 'false', back: document.activeElement === op };
     }, i);
     rec.closesOnEscape = end.closed; rec.focusReturns = end.back;
     rec.steps.push(`Escape -> panel ${end.closed ? 'closed' : 'STILL OPEN'}, focus ${end.back ? 'back on opener' : 'NOT on opener'}`);

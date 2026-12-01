@@ -32,12 +32,18 @@ try {
   assert.ok(ids.includes('color-contrast'), 'contrast fault found');
   assert.ok(ids.includes('image-alt'), 'missing-alt fault found');
   const keys = JSON.parse(readFileSync(`${out}/before/keys.json`, 'utf8')).results;
-  assert.ok(keys.some((k) => k.opener === 'Menu' && !k.trapped), 'keyboard trap failure found on the menu');
+  const k = (n) => keys.find((x) => x.opener === n);
+  assert.ok(k('Menu')?.kind === 'modal' && !k('Menu').trapped, 'keyboard trap failure found on the broken menu');
+  const f = k('Filters');
+  assert.ok(f?.kind === 'modal' && f.trapped && f.closesOnEscape && f.focusReturns, 'correct off-screen drawer passes');
+  assert.equal(k('Details')?.kind, 'disclosure', 'accordion is a disclosure, not a failure');
+  assert.ok(!k('Brand'), 'accordion inside the closed drawer is not an opener');
+  assert.ok(!keys.some((x) => x.kind === 'disclosure' && !x.trapped && x.escapedAt), 'disclosures never fail');
   const after = JSON.parse(readFileSync(`${out}/after/scan.json`, 'utf8'));
   assert.equal(after.results.reduce((s, r) => s + r.count, 0), 0, 'fixed page has 0 faults');
   assert.ok(existsSync(`${out}/report/index.html`), 'report written');
   const report = readFileSync(`${out}/report/index.html`, 'utf8');
-  for (const word of ['Colour contrast', 'Image without alt text', 'Menu']) assert.ok(report.includes(word), `report mentions "${word}"`);
+  for (const word of ['Colour contrast', 'Image without alt text', 'Menu', 'no trap needed']) assert.ok(report.includes(word), `report mentions "${word}"`);
   console.log(`\nSELFTEST PASSED. Report: ${out}/report/index.html`);
 } catch (e) {
   console.error('\nSELFTEST FAILED:', e.message);
