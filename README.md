@@ -2,6 +2,27 @@
 
 A Claude Code plugin with one skill. It accounts for all 55 WCAG 2.2 Level A and AA success criteria. Nine tests run against a site (axe-core, keyboard menus and dialogs, a Tab walk, reflow and text spacing, moving and flashing content, consistency across pages, typing and hovering, orientation and contrast and OCR of images, and a list of places a person must judge). One HTML report has a 55-row table with a status for each criterion (Pass, Fail, Look at these, Do by hand or Not present), the evidence, before and after pictures, and a by-hand checklist grouped so a person can do it in a few sittings. If you have the site's code, the skill also guides the fixes.
 
+## What it covers
+
+Every one of the 55 WCAG 2.2 Level A and AA success criteria gets a row in the report: Pass, Fail, Look at these, Do by hand, or Not present.
+
+- **Automatic tests (pass or fail):** colour contrast, missing alt text, labels, headings, page language and the other axe-core rules; touch target size at desktop and phone width; a full keyboard walk (focus you cannot see, focus hidden behind other content, keyboard traps, menus and dialogs that lose focus); reflow at 320px, wider text spacing, and portrait or landscape; moving and flashing content; single-key shortcuts and controls that load a new page as soon as you change them; hover pop-ups that vanish or will not close; form errors a screen reader does not announce; menus, names and help links that change from page to page.
+- **Places to look:** for 52 of the 55 criteria the scan either decides automatically or finds the exact places a person must judge, such as images that contain text, videos with no captions track, vague headings, drag and swipe controls, and sign-in puzzles.
+- **A by-hand checklist** for what software cannot judge, grouped so a person can do it in a few sittings.
+- **A before and after report** with pictures, and code fixes if you want them.
+
+## What it does not cover
+
+- **It does not prove compliance.** Pass means the automatic part found nothing, not that the criterion is met. The report is not legal advice.
+- **It does not judge quality.** It finds alt text, captions and headings, but cannot tell whether they make sense.
+- **It never submits a form,** so errors that appear only after Submit, and checkout, payment and sign-up flows, stay on the by-hand list.
+- **Three criteria have no software check at all:** 1.2.4 live captions, 3.3.4 confirmation before legal or payment steps, and 3.3.7 not having to type the same thing twice.
+- **It checks only the pages you list.** It does not crawl the site, and it cannot sign in beyond a simple site-wide password. Cross-page checks need at least two pages.
+- **It does not use a real screen reader or a real phone.** It runs one browser (Chromium) at desktop and phone sizes.
+- **It does not test AAA criteria, PDFs, documents, emails or native apps.**
+- **Some checks are educated guesses,** such as icon contrast, reading order and hover pop-ups. The report lists those as "Look at these", not as failures.
+- **It cannot play some video formats** (for example H.264), so it can miss flashes or caption problems in those videos.
+
 ## Install
 
 In Claude Code:
@@ -34,10 +55,6 @@ The tests that type, click or press keys type but never submit. Every request th
 ## Privacy
 
 Everything runs on your computer. Pages are opened by a local browser, reports are written to a local folder, and nothing is sent anywhere. OCR runs locally with tesseract.js and English data installed from npm, so nothing is downloaded when a scan runs. The report page loads the Geist font from Google Fonts when you open it; without a connection it falls back to the system font. Site passwords are read only from the `A11Y_USER` and `A11Y_PASS` environment variables.
-
-## Limits
-
-An automatic check never proves a site is accessible or meets WCAG. Pass means the automatic part found nothing, and every row says what a person must still check. Three criteria have no software check at all (1.2.4 live captions, 3.3.4 error prevention, 3.3.7 redundant entry). Several results are heuristics that list places for a person to judge, not verdicts: non-text contrast, content on hover, reading order, sensory wording, images of text and the gesture, drag and motion handlers. Errors that only appear after a form is submitted cannot be tested without submitting, so those rows say Do by hand. Playwright's Chromium cannot play every video format (for example H.264), so flash detection and the media checks can miss video that does not play. Cross-page checks need at least two scanned pages.
 
 ## Licence
 
