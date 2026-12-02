@@ -1,9 +1,8 @@
 // Keyboard test at 390px wide. Opens each menu/filter/drawer/dialog opener. Modal panels must trap Tab/Shift+Tab, close on Escape and return focus.
 // Disclosures (accordions, dropdowns) need no trap and are reported as INFO.
 // node keys.mjs --base URL --pages "/,/x" --out DIR [--label before] [--open "css selector" ...]
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { parseArgs, pageList, contextOptions, visit, scrollAll, sleep, SHOWN, pageUrl } from './lib.mjs';
+import { parseArgs, pageList, contextOptions, visit, scrollAll, sleep, SHOWN, pageUrl, guard, save } from './lib.mjs';
 
 const a = parseArgs();
 if (!a.base || !a.out) { console.error('usage: keys.mjs --base URL --pages "/,/x" --out DIR [--label before] [--open "css"]'); process.exit(1); }
@@ -24,6 +23,7 @@ const tagOpeners = (extraSelectors) => {
 const browser = await chromium.launch();
 const ctx = await browser.newContext(contextOptions(390));
 await ctx.addInitScript(SHOWN);
+const log = await guard(ctx); // this test clicks: nothing may be sent
 const page = await ctx.newPage();
 const results = [];
 for (const path of pageList(a)) {
@@ -95,5 +95,4 @@ for (const path of pageList(a)) {
   if (!names.length) console.log(`none ${path} (no openers found)`);
 }
 await browser.close();
-mkdirSync(`${a.out}/${label}`, { recursive: true });
-writeFileSync(`${a.out}/${label}/keys.json`, JSON.stringify({ label, base: a.base, date: new Date().toISOString(), results }, null, 1));
+save(a, 'keys', [390], results, { requests: log });

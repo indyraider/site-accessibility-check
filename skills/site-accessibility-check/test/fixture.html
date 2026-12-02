@@ -22,6 +22,23 @@
   .marq { overflow: hidden; width: 100%; white-space: nowrap; margin-top: 12px; }
   .marq span { display: inline-block; animation: marq 6s linear infinite; }
   @keyframes marq { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  :root { --faint: #ddd; }
+  .nl { display: inline-block; padding: 12px 14px; min-height: 44px; box-sizing: border-box; }
+  .field { border: 1px solid var(--faint); min-height: 44px; padding: 0 8px; font: inherit; box-sizing: border-box; background: #fff; }
+  .err { color: #8a0000; }
+  .ico { min-width: 44px; min-height: 44px; border: 0; background: #fff; padding: 0; }
+  .ico svg path { stroke: var(--faint); }
+  .lowfocus { min-height: 44px; padding: 0 16px; font: inherit; }
+  .lowfocus:focus-visible { outline: 2px solid var(--faint); }
+  .tipwrap { position: relative; display: inline-block; }
+  #tipbox { position: absolute; top: 100%; left: 0; margin-top: 14px; padding: 8px; border: 1px solid #767676; background: #fff; white-space: nowrap; z-index: 3; }
+  #tipbox[hidden] { display: none; }
+  .flash { position: absolute; right: 16px; top: 80px; width: 200px; height: 200px; animation: fl .14s steps(1) infinite; }
+  @keyframes fl { 0% { background: #000; } 50% { background: #fff; } }
+  #rot { display: none; }
+  @media (orientation: landscape) and (max-width: 900px) { #rot { display: flex; position: fixed; inset: 0; background: #fff; color: #111; align-items: center; justify-content: center; z-index: 99; } }
+  @media (max-width: 900px) { .flash { display: none; } }
+  .toast { padding: 4px 8px; }
   @media (max-width: 600px) { .menu-btn { display: inline-block; } }
 </style>
 </head>
@@ -29,7 +46,10 @@
 <header>
   <button class="menu-btn" id="open" aria-expanded="false" aria-controls="menu">Menu</button>
   <div id="menu" role="dialog" aria-modal="true" aria-label="Site menu"><a href="#one">One</a><a href="#two">Two</a><a href="#three">Three</a></div>
+  <nav aria-label="Main"><a class="nl" href="/">Home</a><a class="nl" href="/shop">Shop</a><a class="nl" href="/about">About</a><a class="nl" href="/blog">Blog</a></nav>
+  <!--GOOD <form role="search" action="/search" method="get"><input type="search" name="q" aria-label="Search the site" class="field"></form> GOOD-->
 </header>
+<!--BAD--><div id="rot">Please rotate your device to portrait mode.</div><script>screen.orientation?.lock?.('portrait')?.catch?.(() => {});</script><!--/BAD-->
 <div id="drawer" role="dialog" aria-modal="true" aria-label="Filters" tabindex="-1" inert>
   <button type="button" id="close">Close</button>
   <button type="button" aria-expanded="false" aria-controls="brand">Brand</button><div id="brand" hidden>Brand options</div>
@@ -41,13 +61,47 @@
   <button type="button" id="acc-btn" aria-expanded="false" aria-controls="acc" style="min-height:44px">Details</button>
 <button type="button" class="icon" aria-label="Search"></button>
   <div id="acc" hidden>More details here.</div>
+  <!--BAD--><div class="flash"></div><!--/BAD-->
+  <!--BAD--><div id="trap"><input id="t1" aria-label="Trap one" class="field"><input id="t2" aria-label="Trap two" class="field"></div>
+  <script>
+    const t1 = document.getElementById('t1'), t2 = document.getElementById('t2');
+    t2.addEventListener('keydown', (e) => { if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); t1.focus(); } });
+    t1.addEventListener('keydown', (e) => { if (e.key === 'Tab' && e.shiftKey) { e.preventDefault(); t2.focus(); } });
+  </script><!--/BAD-->
+  <button type="button" class="f321" onfocus="window.open('/two')" style="min-height:44px">Open on focus</button>
+  <button type="button" class="lowfocus">Lookup</button>
+  <button type="button" class="ico" aria-label="Open the menu icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke-width="2"/></svg></button>
+  <span class="tipwrap"><button type="button" id="tipbtn" aria-describedby="tipbox" style="min-height:44px">Help</button><div id="tipbox" role="tooltip" hidden>Extra help text for this button</div></span>
+  <p><label for="sort">Sort by</label> <select id="sort" onchange="location.href='/two'" style="min-height:44px"><option>Newest</option><option>Price</option></select>
+  <label for="ord">Order by</label> <select id="ord" onchange="document.getElementById('signup').submit()" style="min-height:44px"><option>Name</option><option>Date</option></select></p>
+  <form id="signup" action="/subscribe" method="post">
+    <p><label for="em">Email</label> <input id="em" name="email" type="email" required class="field"> <span id="em-err" class="err"></span></p>
+    <p><label for="pw">Password</label> <input id="pw" name="pw" type="password" class="field" autocomplete="off" onpaste="return false"></p>
+    <button type="submit" style="min-height:44px">Join</button>
+  </form>
+  <!--BAD--><div class="g-recaptcha" data-sitekey="x">I am not a robot</div><!--/BAD-->
+  <div class="ro" style="display:flex;flex-direction:row-reverse;gap:8px;justify-content:flex-end"><span>First step</span><span>Second step</span></div>
+  <p>Click the green button on the right to continue.</p>
+  <div class="toast">Item added to your cart</div>
+  <!--BAD--><h2></h2><h3>Notes</h3><h3>Notes</h3><a class="nl" href="/more">Click here</a><!--/BAD-->
+  <!--BAD--><div id="swipe" style="min-height:24px">Swipe area</div><div id="dragme" draggable="true" style="min-height:24px">Drag me</div><button type="button" id="pd" style="min-height:44px">Press</button>
+  <script>
+    document.getElementById('swipe').addEventListener('touchmove', () => {});
+    document.getElementById('pd').addEventListener('pointerdown', () => {});
+    window.addEventListener('deviceorientation', () => {});
+    document.addEventListener('keydown', (e) => { if (e.key === 'k') document.getElementById('kdlg').hidden = false; });
+  </script><div id="kdlg" role="dialog" aria-label="Shortcuts" hidden>Shortcuts</div><!--/BAD-->
+  <div id="media"><!--BAD--><video controls width="200" height="100"></video><audio controls></audio><!--/BAD-->
+  <!--GOOD <video controls width="200" height="100"><track kind="captions" src="data:text/vtt;charset=utf-8,WEBVTT" srclang="en" label="English"><track kind="descriptions" src="data:text/vtt;charset=utf-8,WEBVTT" srclang="en" label="Descriptions"></video><audio controls></audio> <a href="#tr">Transcript</a> GOOD--></div>
   <p><button type="button" class="nofocus">Save</button> <div class="buy" onclick="void 0">Buy</div></p>
   <div class="wide">This box is a fixed 600px wide and forces sideways scrolling on a phone.</div>
   <p class="clipbox">Short note that fits in two lines until the spacing grows.</p>
   <div class="marq"><span>Breaking news scrolls past forever without any way to stop it &nbsp; Breaking news scrolls past forever without any way to stop it</span></div>
   <p class="faint">This faint grey sentence is hard to read against the white page.</p>
   <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='80'%3E%3Crect width='200' height='80' fill='%23ccc'/%3E%3C/svg%3E" width="200" height="80">
+  <!--BAD--><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='80'%3E%3Crect width='300' height='80' fill='white'/%3E%3Ctext x='10' y='52' font-family='sans-serif' font-size='28' font-weight='bold' fill='black'%3EBIG SUMMER SALE%3C/text%3E%3C/svg%3E" width="300" height="80" style="max-width:100%;height:auto" alt="Sale banner"><!--/BAD-->
 </main>
+<footer><a class="nl" href="/contact">Contact us</a><a class="nl" href="/faq">FAQ</a><a class="nl" href="tel:+15555550100">Call us</a></footer>
 <script>
   // Opens and closes the panel and returns focus on Escape, but has no Tab trap.
   const btn = document.getElementById('open'), menu = document.getElementById('menu');
@@ -76,6 +130,26 @@
   // Brand accordion inside the closed drawer must not be tested as an opener.
   const bb = drawer.querySelector('[aria-controls=brand]');
   bb.addEventListener('click', () => { const o = bb.getAttribute('aria-expanded') !== 'true'; bb.setAttribute('aria-expanded', o); document.getElementById('brand').hidden = !o; });
+</script>
+<!--GOOD <script>
+  // The fixed menu keeps Tab inside while it is open.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || !menu.classList.contains('open')) return;
+    const l = [...menu.querySelectorAll('a[href]')], first = l[0], last = l[l.length - 1], act = document.activeElement, off = !menu.contains(act);
+    if (e.shiftKey && (off || act === first)) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && (off || act === last)) { e.preventDefault(); first.focus(); }
+  });
+</script> GOOD-->
+<script>
+  // Hover tooltip. The fixed page keeps it open while the pointer is on it and closes it on Escape.
+  const GOOD_TIP = false;
+  const tb = document.getElementById('tipbtn'), tip = document.getElementById('tipbox'); let tt;
+  const show = () => { clearTimeout(tt); tip.hidden = false; }, hide = () => { tip.hidden = true; };
+  tb.addEventListener('mouseenter', show); tb.addEventListener('focus', show); tb.addEventListener('blur', hide);
+  tb.addEventListener('mouseleave', () => (GOOD_TIP ? (tt = setTimeout(hide, 250)) : hide()));
+  if (GOOD_TIP) { tip.addEventListener('mouseenter', () => clearTimeout(tt)); tip.addEventListener('mouseleave', hide); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); }); }
+  // Email field: shows an error on blur. The fixed page says how to fix it and links it to the field.
+  const em = document.getElementById('em'), emErr = document.getElementById('em-err'), MSG = 'Invalid', ARIA = false;
+  em.addEventListener('blur', () => { const bad = !em.value || em.validity.typeMismatch; emErr.textContent = bad ? MSG : ''; if (ARIA) em.setAttribute('aria-invalid', String(bad)); });
 </script>
 </body>
 </html>

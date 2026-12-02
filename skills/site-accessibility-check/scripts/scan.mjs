@@ -1,6 +1,6 @@
 // Scans pages with axe-core (WCAG 2.0/2.1 A and AA) at each width and saves screenshots.
 // Add --best-practice to include axe's best-practice rules (heading-order, landmark-one-main, region ...).
-// node scan.mjs --base URL --pages "/,/about" | --pages-file pages.json --label before|after|live --out DIR [--widths 1440,390] [--delay ms]
+// node scan.mjs --base URL --pages "/,/about" | --pages-file pages.json --label before|after|live --out DIR [--widths 1440,390] [--delay ms] [--scheme dark|light]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { parseArgs, pageList, slug, contextOptions, visit, scrollAll, axeSource, TAGS, sleep, pageUrl } from './lib.mjs';
@@ -17,7 +17,7 @@ mkdirSync(dir, { recursive: true });
 const browser = await chromium.launch();
 const results = [];
 for (const width of widths) {
-  const ctx = await browser.newContext(contextOptions(width));
+  const ctx = await browser.newContext(contextOptions(width, a.scheme ? { colorScheme: a.scheme } : {}));
   const page = await ctx.newPage();
   for (const path of pages) {
     await visit(page, pageUrl(a.base, path));

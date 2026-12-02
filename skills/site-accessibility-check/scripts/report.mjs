@@ -3,17 +3,20 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { parseArgs, slug } from './lib.mjs';
-import { RULES, CSS, JS, NOTE, TESTS, CHECKLIST } from './report-parts.mjs';
+import { RULES, CSS, JS, NOTE, TESTS } from './report-parts.mjs';
+import { GROUPS, AXE } from './criteria.mjs';
+import { TEST_NAMES, STATUSES, statuses, loadFacts, tally, coverageLine } from './coverage.mjs';
 
 const a = parseArgs();
 if (!a.out) { console.error('usage: report.mjs --out DIR'); process.exit(1); }
 const dir = a.out;
 const load = (l, f) => (existsSync(`${dir}/${l}/${f}`) ? JSON.parse(readFileSync(`${dir}/${l}/${f}`, 'utf8')) : null);
-const labels = ['before', 'after', 'live'].filter((l) => ['scan', 'keys', 'walk', 'layout', 'motion'].some((t) => load(l, t + '.json')));
+const labels = ['before', 'after', 'live'].filter((l) => TEST_NAMES.some((t) => load(l, t + '.json')));
 if (!labels.length) { console.error(`no scan.json under ${dir}`); process.exit(1); }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const word = { before: 'Before', after: 'After', live: 'Live' };
 const first = labels[0], last = labels.at(-1);
+const cov = Object.fromEntries(labels.map((l) => [l, statuses(loadFacts(dir, l))]));
 
 // data[test][label] = results with a uniform `findings` list. Scan violations become one finding per node.
 const data = {};
@@ -73,18 +76,18 @@ const crop = async (file, box, out, marks, dashed) => {
   }, [b64Of(file), box, marks, dashed]);
   writeFileSync(out, Buffer.from(url.split(',')[1], 'base64'));
 };
-const pairs = [];
-for (const [t] of TESTS) for (const r of rows(t, first)) {
-  const f0 = r.findings.find((f) => f.box && f.level === 'fail') || r.findings.find((f) => f.box);
+const pairs = [], seenFault = new Set(); // one close-up per kind of fault, so every test gets a picture
+for (const [t] of TESTS) for (const r of rows(t, first)) for (const f0 of [...r.findings.filter((f) => f.box && f.level === 'fail'), ...r.findings.filter((f) => f.box && f.level !== 'fail')]) {
   const shot = `${dir}/${first}/${r.screenshot}`;
-  if (!f0 || pairs.length >= 16 || !existsSync(shot)) continue;
+  if (pairs.length >= 24 || !existsSync(shot) || seenFault.has(f0.id)) continue;
+  seenFault.add(f0.id);
   const lastR = rows(t, last).find((x) => x.path === r.path && x.width === r.width);
   const cw = r.width >= 1000 ? 1100 : r.width, ch = r.width >= 1000 ? 560 : 640;
   const dims = await pg.evaluate(async (b64) => { const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); return [i.width, i.height]; }, b64Of(shot));
   const box = { x: Math.max(0, f0.box.x - 160), y: Math.max(0, f0.box.y - 160), w: Math.min(cw, dims[0]), h: Math.min(ch, dims[1], Math.max(240, f0.box.y - Math.max(0, f0.box.y - 160) + f0.box.h + 160)) };
   box.x = Math.min(box.x, dims[0] - box.w); box.y = Math.min(box.y, dims[1] - box.h);
   const marks = r.findings.filter((f) => f.id === f0.id && f.box && f.box.x < box.x + box.w && f.box.x + f.box.w > box.x && f.box.y < box.y + box.h && f.box.y + f.box.h > box.y).map((f) => f.box);
-  const name = `${t}-${r.width}-${slug(r.path)}`;
+  const name = `${t}-${r.width}-${slug(r.path)}-${f0.id}`;
   for (const l of new Set([first, last])) {
     const f = l === first ? shot : lastR && `${dir}/${l}/${lastR.screenshot}`;
     if (f && existsSync(f)) await crop(f, box, `${dir}/report/img/${l}-${name}.png`, marks, l !== first);
@@ -105,6 +108,20 @@ const cellOf = (l, p, w) => {
   return tone(sum(rs, 'count')) + (c ? ` <span class="meta">+${c} to check</span>` : '');
 };
 
+const SIGN = { Pass: ['ok', '&#10003;'], Fail: ['bad', '&#10007;'], 'Look at these': ['warn', '!'], 'Do by hand': ['warn', '&#9998;'], 'Not present': ['na', '&ndash;'] };
+const spill = (st) => pill(SIGN[st][0], SIGN[st][1], st);
+const sectionOf = Object.fromEntries(TESTS.map(([t, n]) => [t, n]));
+const covTable = `<div class="scroll" role="region" aria-label="Coverage of the 55 criteria" tabindex="0"><table class="cov"><caption class="sr">How many of the 55 criteria have each status</caption><thead><tr><th scope="col">Status</th>${labels.map((l) => `<th scope="col" class="n">${word[l]}</th>`).join('')}</tr></thead><tbody>${STATUSES.map((st) => `<tr><th scope="row">${spill(st)}</th>${labels.map((l) => `<td class="n">${tally(cov[l])[st]}</td>`).join('')}</tr>`).join('')}<tr><th scope="row">All criteria</th>${labels.map((l) => `<td class="n">${cov[l].length}</td>`).join('')}</tr></tbody></table></div>`;
+const critRows = cov[last].map((row, i) => {
+  const c = row.c;
+  const ev = [...new Set([...(AXE[c.id] ? ['scan'] : []), ...c.tests])].map((t) => `<a href="#h-${t}">${esc(sectionOf[t] || 'Keyboard menus and dialogs')}</a>`);
+  return `<tr id="c-${c.id}"><th scope="row">${c.id}</th><td>${esc(c.name)}<br><span class="meta">Evidence: ${ev.length ? ev.join(', ') : '<a href="#h-person">checks by hand</a>'}</span></td><td>${c.level}</td>${labels.map((l) => { const r = cov[l][i]; return `<td>${spill(r.status)}<br><span class="meta">${esc(r.detail)}</span></td>`; }).join('')}<td>${esc(c.auto)}</td><td>${esc(c.manual)}</td></tr>`;
+}).join('');
+const critTable = `<div class="scroll" role="region" aria-label="All 55 criteria" tabindex="0"><table class="crit"><caption class="sr">Every WCAG 2.2 Level A and AA success criterion, with its status for each scan</caption><thead><tr><th scope="col">No.</th><th scope="col">Criterion</th><th scope="col">Level</th>${labels.map((l) => `<th scope="col">${word[l]}</th>`).join('')}<th scope="col">What the software did</th><th scope="col">What a person must do</th></tr></thead><tbody>${critRows}</tbody></table></div>`;
+const checklist = GROUPS.map(([key, title, intro]) => {
+  const items = cov[last].filter((r) => r.c.group === key && r.status !== 'Not present');
+  return items.length ? `<h3 class="group">${esc(title)}</h3><p class="meta">${esc(intro)}</p><ol class="steps">${items.map((r) => `<li><strong>${r.c.id}</strong> ${esc(r.c.manual)}</li>`).join('')}</ol>` : '';
+}).join('');
 const hero = labels.map((l, i) => `${i ? '<span class="arrow" aria-hidden="true">&rarr;</span>' : ''}<div class="stat ${l === first ? '' : 'later'}"><b>${total(l)}</b><span>faults, ${word[l].toLowerCase()}${checks(l) ? `<br>${checks(l)} to check by hand` : ''}</span></div>`).join('');
 const byTest = `<div class="scroll" role="region" aria-label="Faults by test" tabindex="0"><table><caption class="sr">Faults for each test</caption><thead><tr><th scope="col">Test</th>${labels.map((l) => `<th scope="col" class="n">${word[l]}</th>`).join('')}</tr></thead><tbody>${[...TESTS.slice(0, 1), ['keys', 'Keyboard menus and dialogs'], ...TESTS.slice(1)].map(([t, name]) => `<tr><th scope="row">${name}</th>${labels.map((l) => `<td class="n">${t === 'keys' ? (keys[l] ? tone(keyFails(l)) : '&ndash;') : data[t][l] ? tone(sum(rows(t, l), 'count')) + (sum(rows(t, l), 'checks') ? ` <span class="meta">+${sum(rows(t, l), 'checks')} to check</span>` : '') : '&ndash;'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 const score = `<table><caption class="sr">Fault count for each page and width</caption><thead><tr><th scope="col">Page</th><th scope="col">Width</th>${labels.map((l) => `<th scope="col" class="n">${word[l]}</th>`).join('')}</tr></thead><tbody>${pages.flatMap((p) => widths.map((w) => `<tr><th scope="row">${esc(p)}</th><td>${w}px</td>${labels.map((l) => `<td class="n">${cellOf(l, p, w)}</td>`).join('')}</tr>`)).join('')}</tbody></table>`;
@@ -149,15 +166,18 @@ writeFileSync(`${dir}/report/index.html`, `<!doctype html>
 <p class="meta">${esc(site)} &middot; ${date} &middot; ${pages.length} page${pages.length === 1 ? '' : 's'} (${pages.map(esc).join(', ')}) &middot; widths ${widths.join(', ')}px &middot; rules: WCAG 2.0, 2.1 and 2.2, levels A and AA${meta(first).bestPractice ? ', plus axe best-practice rules' : ''}</p></div></header>
 <main id="main" class="wrap">
 <section aria-labelledby="h-nums"><h2 id="h-nums">Faults found</h2><div class="hero">${hero}</div></section>
+<section aria-labelledby="h-cov"><h2 id="h-cov">Coverage of the 55 criteria</h2><p>Each of the 55 WCAG 2.2 Level A and AA success criteria has one row below with a status. Nothing is skipped without saying so.</p>${covTable}</section>
 <section aria-labelledby="h-tests"><h2 id="h-tests">Score by test</h2>${byTest}</section>
 <section aria-labelledby="h-score"><h2 id="h-score">Score by page</h2><div class="scroll" role="region" aria-label="Score table" tabindex="0">${score}</div></section>
 ${section('scan', 'Automatic scan', 'axe-core rules at ' + scanWidths.join(' and ') + 'px wide.')}
 <section aria-labelledby="h-keys"><h2 id="h-keys">Keyboard test: menus and dialogs</h2><p>Each menu, filter or panel is opened at phone width. Tab and Shift+Tab are pressed past its last item to see whether focus stays inside. Escape should close it and return focus to the opener. Only modal panels (dialogs, drawers) must hold focus; inline accordions and dropdowns are listed separately as not needing a trap.</p>${keyHtml}</section>
 ${TESTS.slice(1).map(([t, n, b]) => section(t, n, b)).join('\n')}
+<section aria-labelledby="h-crit"><h2 id="h-crit">All 55 criteria</h2><p class="meta">Pass means the automatic part found nothing. It does not mean the criterion is met. Statuses shown: ${labels.map((l) => word[l].toLowerCase()).join(', ')}.</p>${critTable}</section>
 <section aria-labelledby="h-pairs"><h2 id="h-pairs">${first === last ? 'Where the faults are' : 'Before and after'}</h2>${pairHtml}</section>
 <section aria-labelledby="h-note"><h2 id="h-note">What an automatic check cannot find</h2>${NOTE}</section>
-<section aria-labelledby="h-person"><h2 id="h-person">Checks only a person can do</h2><ol class="steps">${CHECKLIST.map((c) => `<li>${esc(c)}</li>`).join('')}</ol></section>
+<section aria-labelledby="h-person"><h2 id="h-person">Checks only a person can do</h2><p>Grouped so that each group can be done in one sitting. Criteria marked Not present are left out.</p>${checklist}</section>
 </main>
 <footer class="band"><div class="wrap meta">Accessibility check by Tideswell. Everything in this report was produced on this computer.</div></footer>
 <script>${JS}</script></body></html>`);
 console.log(`report: ${dir}/report/index.html (${groups.size} fault type${groups.size === 1 ? '' : 's'}, ${pairs.length} pair${pairs.length === 1 ? '' : 's'})`);
+for (const l of labels) console.log(coverageLine(l, cov[l]));

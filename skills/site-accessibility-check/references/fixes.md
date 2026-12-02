@@ -59,3 +59,28 @@ Attach it to `document` (not only the panel) when focus may still be on the open
 - `reflow` (sideways scroll at 320px): add `min-width: 0` to flex and grid children, `flex-wrap: wrap`, `max-width: 100%` on media and boxes, and put wide tables in a wrapper with `overflow-x: auto`.
 - `text-spacing` (cut-off text): use `min-height` instead of `height` on text boxes, and avoid `overflow: hidden` and line clamps on text.
 - `moving-no-pause`: add a visible pause or stop button for anything that moves for more than 5 seconds, and stop the motion under `@media (prefers-reduced-motion: reduce)`.
+
+## Checks added for the other WCAG 2.2 criteria
+
+Statuses in the report: Pass (the automatic part found nothing, which is not the same as meeting the criterion), Fail, Look at these (a person must judge), Do by hand, Not present.
+
+- `keyboard-trap` (2.1.2): let Tab and Shift+Tab leave every widget. Only a modal dialog may hold focus, and Escape must close it.
+- `focus-context-change` (3.2.1): do nothing on focus except show it. Open windows, dialogs and navigation on click, Enter or Space.
+- `char-shortcut` (2.1.4): let the person turn single-key shortcuts off or remap them, or make them work only while a control has focus.
+- `input-context-change` (3.2.2): do not navigate when a select, checkbox or radio changes. Add a button, or say beforehand what the change does.
+- `hover-not-persistent`, `hover-not-dismissible` (1.4.13): keep hover and focus content open while the pointer is on the trigger or on the content, and close it on Escape from a `document` keydown listener. Use a short hide delay (about 250 ms) cancelled when the pointer enters the content.
+- `error-not-announced` (3.3.1): `aria-invalid="true"` on the field, the message linked with `aria-describedby`, or the message in a `role="alert"` region.
+- `error-no-suggestion` (3.3.3): say what is accepted, for example "Enter an email address like name@example.com", never just "Invalid".
+- `orientation-locked` (1.3.4): remove `screen.orientation.lock`, CSS transforms that rotate the page, and "rotate your device" overlays.
+- `nontext-contrast` (1.4.11): borders of form fields, icon-only controls and focus outlines need 3 to 1 against what is behind them. Define one `--ui-border` token at 3 to 1 or more and use it everywhere.
+- `image-of-text` (1.4.5): use live text styled with CSS. If the image must stay, put its words in the alt text. Logos are exempt.
+- `flash` (2.3.1): stay at three flashes a second or fewer, or keep the flashing area small. Test video with a flash analyser such as PEAT.
+- `nav-inconsistent`, `inconsistent-identification`, `help-inconsistent` (3.2.3, 3.2.4, 3.2.6): build header, menu, footer and help links from one shared component, so order and names cannot drift between pages.
+- `media-*` (1.2.x): captions track (WebVTT) on every video with speech, a transcript next to audio, and an audio description track or a described version of any video whose pictures carry meaning. Check embedded players by hand.
+- `reading-order` (1.3.2): put the source in reading order and use CSS for looks. Avoid `flex-direction: *-reverse`, `order` and absolute positioning on content.
+- `sensory-wording` (1.3.3): name the control ("Choose Continue"), and keep colour, shape or position only as extra help.
+- `few-ways` (2.4.5): offer at least two of menu, search, site map and links between related pages.
+- `heading-empty`, `heading-duplicate`, `label-vague` (2.4.6, 2.4.4): headings, links and labels that say what they are for ("Read the sizing guide", not "More").
+- `gesture-handler`, `drag-handler`, `pointer-down-activation`, `motion-actuation` (2.5.1, 2.5.7, 2.5.2, 2.5.4): add a plain button for every swipe, pinch, drag and shake. Run actions on click (release), not on pointer-down.
+- `auth-captcha`, `auth-paste-blocked`, `auth-autocomplete-off` (3.3.8): allow paste and password managers (`autocomplete="current-password"`), and offer a way in that needs no puzzle.
+- `status-no-live` (4.1.3): `role="status"` for polite messages and cart counts, `role="alert"` for errors, or `aria-live="polite"` on a container that exists before its text changes.

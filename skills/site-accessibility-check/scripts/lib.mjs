@@ -1,5 +1,5 @@
 // Shared helpers for scan.mjs, keys.mjs and report.mjs.
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 export const axeSource = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
@@ -67,3 +67,50 @@ export async function scrollAll(page) {
 }
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Never-submit guard for any test that clicks, types or presses keys. Call once per browser context.
+ *  Aborts every request that is not GET or HEAD, cancels every form submit, dismisses dialogs and closes pop-up windows.
+ *  The returned log says how many non-GET requests were tried and how many got an answer (must be 0). */
+export async function guard(ctx) {
+  const log = { attempted: 0, completed: 0, popups: 0, dialogs: 0, blocked: [] };
+  await ctx.route('**/*', (route) => {
+    const m = route.request().method();
+    if (m === 'GET' || m === 'HEAD') return route.continue();
+    log.attempted++; if (log.blocked.length < 20) log.blocked.push(`${m} ${route.request().url().slice(0, 120)}`);
+    return route.abort();
+  });
+  ctx.on('requestfinished', (r) => { if (!['GET', 'HEAD'].includes(r.method())) log.completed++; });
+  await ctx.addInitScript(() => addEventListener('submit', (e) => e.preventDefault(), true));
+  ctx.on('dialog', (d) => { log.dialogs++; d.dismiss().catch(() => {}); });
+  let pages = 0; // the first page is the test's own; every later one is a pop-up
+  ctx.on('page', (p) => { if (pages++) { log.popups++; p.close().catch(() => {}); } });
+  return log;
+}
+
+/** Writes <out>/<label>/<name>.json in the shape report.mjs reads. `requests` (a guard log) is kept so the never-submit rule can be checked afterwards. */
+export function save(a, name, widths, results, extra = {}) {
+  const label = a.label || 'before';
+  mkdirSync(`${a.out}/${label}`, { recursive: true });
+  writeFileSync(`${a.out}/${label}/${name}.json`, JSON.stringify({ label, base: a.base, date: new Date().toISOString(), widths, ...extra, results }, null, 1));
+}
+
+/** One result row: counts are derived from the findings (level fail = fault, level check = look at these). */
+export function row(path, width, findings, extra = {}) {
+  const count = findings.filter((f) => f.level === 'fail').length;
+  return { path, width, count, checks: findings.length - count, screenshot: `${width}-${slug(path)}.png`, findings, ...extra };
+}
+
+/** WCAG 2.x contrast helpers, injected into pages with ctx.addInitScript(COLOUR). rgba() reads any CSS colour through a canvas. */
+export const COLOUR = `(() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1;
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  window.__rgba = (css) => { g.clearRect(0, 0, 1, 1); g.fillStyle = '#000'; g.fillStyle = css; g.fillRect(0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+  const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  window.__lum = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+  window.__ratio = (a, b) => { const x = __lum(a), y = __lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  window.__over = (top, under) => top[3] >= 1 ? top : [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
+  // Colour behind an element: opaque layers composited upward; unsure=true when an image or gradient is behind it.
+  window.__bg = (el) => { const layers = []; let unsure = false;
+    for (let e = el; e; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.backgroundImage !== 'none') unsure = true; const c = __rgba(cs.backgroundColor); if (c[3] > 0) { layers.push(c); if (c[3] >= 1) break; } }
+    let out = [255, 255, 255, 1]; for (const c of layers.reverse()) out = __over(c, out); return { rgb: out, unsure }; };
+})();`;
