@@ -3,7 +3,7 @@
 // node keys.mjs --base URL --pages "/,/x" --out DIR [--label before] [--open "css selector" ...]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { parseArgs, pageList, contextOptions, visit, scrollAll, sleep, SHOWN } from './lib.mjs';
+import { parseArgs, pageList, contextOptions, visit, scrollAll, sleep, SHOWN, pageUrl } from './lib.mjs';
 
 const a = parseArgs();
 if (!a.base || !a.out) { console.error('usage: keys.mjs --base URL --pages "/,/x" --out DIR [--label before] [--open "css"]'); process.exit(1); }
@@ -27,7 +27,7 @@ await ctx.addInitScript(SHOWN);
 const page = await ctx.newPage();
 const results = [];
 for (const path of pageList(a)) {
-  const url = new URL(path, a.base).href;
+  const url = pageUrl(a.base, path);
   await visit(page, url);
   await scrollAll(page);
   const names = await page.evaluate(tagOpeners, extra);

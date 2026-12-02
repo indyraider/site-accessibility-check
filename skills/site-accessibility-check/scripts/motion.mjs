@@ -3,7 +3,7 @@
 // node motion.mjs --base URL --pages "/,/x" --out DIR [--label before] [--delay ms]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { parseArgs, pageList, slug, contextOptions, visit, sleep, SHOWN } from './lib.mjs';
+import { parseArgs, pageList, slug, contextOptions, visit, sleep, SHOWN, pageUrl } from './lib.mjs';
 
 const a = parseArgs();
 if (!a.base || !a.out) { console.error('usage: motion.mjs --base URL --pages "/,/x" --out DIR [--label before]'); process.exit(1); }
@@ -12,7 +12,7 @@ const label = a.label || 'before';
 const browser = await chromium.launch();
 const results = [], PAUSE = /pause|stop|play/i;
 for (const path of pageList(a)) {
-  const url = new URL(path, a.base).href;
+  const url = pageUrl(a.base, path);
   const ctx = await browser.newContext(contextOptions(1440, { reducedMotion: 'no-preference' }));
   await ctx.addInitScript(SHOWN);
   const page = await ctx.newPage();

@@ -2,7 +2,7 @@
 // node walk.mjs --base URL --pages "/,/x" --out DIR [--label before] [--delay ms]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { parseArgs, pageList, slug, contextOptions, visit, scrollAll, sleep, SHOWN, FOCUSABLE } from './lib.mjs';
+import { parseArgs, pageList, slug, contextOptions, visit, scrollAll, sleep, SHOWN, FOCUSABLE, pageUrl } from './lib.mjs';
 
 const a = parseArgs();
 if (!a.base || !a.out) { console.error('usage: walk.mjs --base URL --pages "/,/x" --out DIR [--label before]'); process.exit(1); }
@@ -48,7 +48,7 @@ for (const width of [1440, 390]) {
   await ctx.addInitScript(SHOWN);
   const page = await ctx.newPage();
   for (const path of pageList(a)) {
-    await visit(page, new URL(path, a.base).href);
+    await visit(page, pageUrl(a.base, path));
     await scrollAll(page);
     await page.evaluate(() => { document.activeElement?.blur?.(); scrollTo(0, 0); });
     const findings = []; let stops = 0, why = `stopped after ${MAX} presses`;

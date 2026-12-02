@@ -2,7 +2,7 @@
 // node layout.mjs --base URL --pages "/,/x" --out DIR [--label before] [--delay ms]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { parseArgs, pageList, slug, contextOptions, visit, scrollAll, sleep } from './lib.mjs';
+import { parseArgs, pageList, slug, contextOptions, visit, scrollAll, sleep, pageUrl } from './lib.mjs';
 
 const a = parseArgs();
 if (!a.base || !a.out) { console.error('usage: layout.mjs --base URL --pages "/,/x" --out DIR [--label before]'); process.exit(1); }
@@ -54,7 +54,7 @@ for (const width of [320, 1440, 390]) {
   const ctx = await browser.newContext(contextOptions(width));
   const page = await ctx.newPage();
   for (const path of pageList(a)) {
-    await visit(page, new URL(path, a.base).href);
+    await visit(page, pageUrl(a.base, path));
     await scrollAll(page);
     if (width === 320) {
       const r = await page.evaluate(reflow);

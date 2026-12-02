@@ -17,6 +17,9 @@ export const SHOWN = `window.__shown = (el, atTop) => {
   return !el.closest('[inert],[aria-hidden="true"]');
 };`;
 
+/** Page address under the base, keeping the base's folder: new URL('/x', 'https://h/a/b') would drop /a/b. */
+export const pageUrl = (base, path) => /^https?:\/\//.test(path) ? path : `${base.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
+
 /** --key value pairs; a repeated key becomes an array. */
 export function parseArgs(argv = process.argv.slice(2)) {
   const a = {};

@@ -3,7 +3,7 @@
 // node scan.mjs --base URL --pages "/,/about" | --pages-file pages.json --label before|after|live --out DIR [--widths 1440,390] [--delay ms]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { parseArgs, pageList, slug, contextOptions, visit, scrollAll, axeSource, TAGS, sleep } from './lib.mjs';
+import { parseArgs, pageList, slug, contextOptions, visit, scrollAll, axeSource, TAGS, sleep, pageUrl } from './lib.mjs';
 
 const a = parseArgs();
 if (!a.base || !a.out) { console.error('usage: scan.mjs --base URL --pages "/,/x" --label before --out DIR [--widths 1440,390]'); process.exit(1); }
@@ -20,7 +20,7 @@ for (const width of widths) {
   const ctx = await browser.newContext(contextOptions(width));
   const page = await ctx.newPage();
   for (const path of pages) {
-    await visit(page, new URL(path, a.base).href);
+    await visit(page, pageUrl(a.base, path));
     await scrollAll(page);
     await page.addScriptTag({ content: axeSource });
     const violations = await page.evaluate(async (tags) => {
