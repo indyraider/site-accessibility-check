@@ -7,11 +7,11 @@ A Claude Code plugin with one skill. It scans any website for accessibility faul
 In Claude Code:
 
 ```
-/plugin marketplace add <path-or-github-url>
+/plugin marketplace add indyraider/site-accessibility-check
 /plugin install site-accessibility-check@site-accessibility-check
 ```
 
-Or copy `skills/site-accessibility-check` into `~/.claude/skills`.
+Or clone this repo and copy `skills/site-accessibility-check` into `~/.claude/skills`.
 
 ## Start
 
@@ -28,3 +28,7 @@ Everything runs on your computer. Pages are opened by a local browser, reports a
 ## Limits
 
 Automatic checks find only part of the problems. Test key pages yourself with a keyboard and a screen reader.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
