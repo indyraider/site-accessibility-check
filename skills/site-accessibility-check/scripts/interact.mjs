@@ -71,7 +71,7 @@ for (const path of pageList(a)) {
   for (const i of inputs) {
     const loc = page.locator(`[data-a11y-in="${i}"]`);
     if (!(await loc.count())) continue;
-    const before = await page.evaluate(state), pops = log.popups, tries = log.attempted;
+    const before = await page.evaluate(state), pops = log.popups, tries = log.forms;
     const info2 = await loc.evaluate((e) => ({ name: `${e.tagName.toLowerCase()} ${e.getAttribute('aria-label') || e.labels?.[0]?.textContent?.trim() || e.name || e.id}`.trim().slice(0, 50), box: (() => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x + scrollX), y: Math.round(r.y + scrollY), w: Math.round(r.width), h: Math.round(r.height) }; })(), tag: e.tagName, opts: e.options ? [...e.options].filter((o) => !o.disabled).length : 0, cur: e.selectedIndex })).catch(() => null);
     if (!info2) continue;
     const ok = info2.tag === 'SELECT'
@@ -81,7 +81,7 @@ for (const path of pageList(a)) {
     info.inputs++;
     await page.waitForTimeout(500);
     const after = await page.evaluate(state).catch(() => ({ same: false, url: '', dialogs: 0 }));
-    const what = log.attempted > tries ? 'tried to send the form (blocked)' : !after.same || after.url !== before.url ? 'loaded another page' : log.popups > pops ? 'opened a new window' : after.dialogs > before.dialogs ? 'opened a dialog' : '';
+    const what = log.forms > tries ? 'tried to send the form (blocked)' : !after.same || after.url !== before.url ? 'loaded another page' : log.popups > pops ? 'opened a new window' : after.dialogs > before.dialogs ? 'opened a dialog' : '';
     if (what) {
       findings.push({ id: 'input-context-change', level: 'fail', text: info2.name, box: info2.box, note: `changing it ${what} without any warning or button press` });
       await fresh(url);

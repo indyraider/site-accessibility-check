@@ -72,11 +72,12 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  *  Aborts every request that is not GET or HEAD, cancels every form submit, dismisses dialogs and closes pop-up windows.
  *  The returned log says how many non-GET requests were tried and how many got an answer (must be 0). */
 export async function guard(ctx) {
-  const log = { attempted: 0, completed: 0, popups: 0, dialogs: 0, blocked: [] };
+  const log = { attempted: 0, forms: 0, completed: 0, popups: 0, dialogs: 0, blocked: [] };
   await ctx.route('**/*', (route) => {
     const m = route.request().method();
     if (m === 'GET' || m === 'HEAD') return route.continue();
-    log.attempted++; if (log.blocked.length < 20) log.blocked.push(`${m} ${route.request().url().slice(0, 120)}`);
+    log.attempted++; if (route.request().resourceType() === 'document') log.forms++; // a page load that is not GET = a form send; background beacons are not
+    if (log.blocked.length < 20) log.blocked.push(`${m} ${route.request().url().slice(0, 120)}`);
     return route.abort();
   });
   ctx.on('requestfinished', (r) => { if (!['GET', 'HEAD'].includes(r.method())) log.completed++; });
