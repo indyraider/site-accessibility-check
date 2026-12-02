@@ -17,8 +17,31 @@ export const RULES = {
   'link-in-text-block': ['Link not distinguishable from text', 'People who cannot see colour differences cannot find links inside paragraphs.', 'Underline links in running text, or give them a 3 to 1 contrast against the text around them.'],
 };
 
+Object.assign(RULES, {
+  'target-size': ['Touch target too small', 'Small buttons and links are hard to hit with a finger or an unsteady hand.', 'Make the target at least 24 by 24 CSS pixels, or leave 24px of clear space around it.'],
+  'focus-visible': ['No visible focus indicator', 'People who use a keyboard cannot see which control is selected.', 'Give every control a visible outline with :focus-visible, and never remove the outline without a replacement.'],
+  'focus-hidden': ['Focused control is hidden', 'The selected control is off-screen or sits behind a sticky header or banner, so the person loses their place.', 'Add scroll-padding-top equal to the sticky header height, and keep closed panels out of the tab order.'],
+  'keyboard-unreachable': ['Clickable element a keyboard cannot reach', 'It looks clickable, but Tab never stops on it, so keyboard users cannot use it.', 'Make it a real button or link; if that is impossible, add tabindex="0", a role, and Enter and Space handling.'],
+  'positive-tabindex': ['Positive tabindex', 'A tabindex above 0 forces a tab order that differs from the reading order.', 'Use tabindex 0 or -1 only, and fix the order in the page source instead.'],
+  'reflow': ['Page scrolls sideways on a phone', 'At 320px wide the page needs sideways scrolling, which is hard for people who zoom in.', 'Let boxes shrink (min-width: 0, max-width: 100%, flex-wrap: wrap) and put wide tables in an overflow-x: auto box.'],
+  'text-spacing': ['Text cut off when spacing grows', 'People who widen line, letter or word spacing lose words when a box has a fixed height.', 'Use min-height instead of height on text boxes, and avoid overflow: hidden and line clamps on text.'],
+  'moving-no-pause': ['Moving content with no pause button', 'Content that moves for more than 5 seconds distracts people and can make the page unusable for some.', 'Add a visible pause or stop button, and stop the motion under prefers-reduced-motion.'],
+});
+
+export const TESTS = [['scan', 'Automatic scan', 'WCAG rules from axe-core'], ['walk', 'Keyboard walk', 'Tab through the whole page'], ['layout', 'Reflow and text spacing', '320px wide, and with widened text spacing'], ['motion', 'Moving content', 'Anything that moves for more than 5 seconds']];
+
+export const CHECKLIST = [
+  'Read the home page with a screen reader (VoiceOver on Mac or iPhone, NVDA on Windows, TalkBack on Android); passing means every image, button and link makes sense out of context.',
+  'Buy or submit one thing using only the keyboard; passing means you can finish without a mouse and always see where focus is.',
+  'Set the browser zoom to 200% on a laptop; passing means nothing overlaps, is cut off or disappears.',
+  'Read the alt text of every picture; passing means it says what the picture shows, and decorative images are silent.',
+  'Play each video and audio clip; passing means videos have captions and audio-only content has a transcript.',
+  'Submit each form with mistakes in it; passing means every error says what is wrong and how to fix it, and a screen reader announces it.',
+  'Look for places where colour is the only signal (links in text, required fields, chart series); passing means each also has text, an icon or a pattern.',
+];
+
 export const NOTE = `<p>Automatic checks find only some accessibility problems. They cannot judge whether alt text is accurate, whether the reading order makes sense, whether a form can be completed, or whether a video needs captions.</p>
-<p>A person should still go through the key pages with the keyboard alone (Tab, Shift+Tab, Enter, Escape) and with a screen reader such as VoiceOver, NVDA or TalkBack before calling a site accessible.</p>`;
+<p>A person should still go through the key pages with a keyboard and a screen reader before calling a site accessible. These seven checks are for them.</p>`;
 
 export const JS = `document.querySelectorAll('.pair').forEach(function(f){var img=f.querySelector('img');var first=img.alt;f.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){var a=b.dataset.v==='after';img.src=a?f.dataset.after:f.dataset.before;img.alt=a?img.dataset.alt:first;f.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))})})})});`;
 
@@ -64,6 +87,7 @@ details.quiet{margin:10px 0;color:var(--text2)}details.quiet summary{cursor:poin
 /* phone crops show at their real size */
 .pair.phone img{max-width:390px}
 p a{color:var(--cyan);text-decoration:underline;text-underline-offset:2px}
+ol.steps{padding-left:22px}ol.steps li{margin-bottom:8px;color:var(--text2);max-width:70ch}ul.moving{color:var(--text2);padding-left:20px}
 footer{border-top:1px solid var(--border);margin-top:40px}
 @media(max-width:600px){.stat b{font-size:30px}th,td{padding:8px 10px}}
 `;

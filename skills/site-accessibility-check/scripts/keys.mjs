@@ -3,7 +3,7 @@
 // node keys.mjs --base URL --pages "/,/x" --out DIR [--label before] [--open "css selector" ...]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { parseArgs, pageList, contextOptions, visit, scrollAll, sleep } from './lib.mjs';
+import { parseArgs, pageList, contextOptions, visit, scrollAll, sleep, SHOWN } from './lib.mjs';
 
 const a = parseArgs();
 if (!a.base || !a.out) { console.error('usage: keys.mjs --base URL --pages "/,/x" --out DIR [--label before] [--open "css"]'); process.exit(1); }
@@ -11,16 +11,6 @@ const label = a.label || 'before';
 const extra = [].concat(a.open || []).filter((s) => s !== true);
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 const DIALOGLIKE = '[role=dialog],[aria-modal=true],dialog';
-
-// One visibility rule for every step. A drawer slid off-screen, inert or aria-hidden is not shown.
-// atTop=true skips the vertical viewport test, so openers lower on the page still count (horizontal off-screen still excludes).
-const SHOWN = `window.__shown = (el, atTop) => {
-  if (!el || !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false;
-  const r = el.getBoundingClientRect();
-  if (r.width <= 0 || r.height <= 0 || r.right <= 0 || r.left >= innerWidth) return false;
-  if (!atTop && (r.bottom <= 0 || r.top >= innerHeight)) return false;
-  return !el.closest('[inert],[aria-hidden="true"]');
-};`;
 
 const tagOpeners = (extraSelectors) => {
   const found = [...document.querySelectorAll('button[aria-expanded],button[aria-controls],button[aria-haspopup],[role=button][aria-expanded],[role=button][aria-haspopup]')];

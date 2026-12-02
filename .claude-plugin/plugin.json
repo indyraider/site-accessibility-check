@@ -1,6 +1,6 @@
 {
   "name": "site-accessibility-check",
-  "description": "Scan any website for accessibility faults (WCAG 2.1 A/AA), test keyboard focus in menus and dialogs, and get a before/after report.",
+  "description": "Scan any website for accessibility faults (WCAG 2.0, 2.1 and 2.2, levels A and AA), walk the page by keyboard, test reflow, text spacing and moving content, and get a before/after report.",
   "version": "0.1.0",
   "author": { "name": "Tideswell" },
   "license": "MIT",

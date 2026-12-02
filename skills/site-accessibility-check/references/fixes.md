@@ -48,3 +48,14 @@ Attach it to `document` (not only the panel) when focus may still be on the open
 - `document-title` and `html-has-lang`: a unique `<title>` per page and `<html lang="en">` (or the right code).
 - `aria-*` basics: use native elements first. Every `aria-controls`/`aria-labelledby` must point to an id that exists; only use attributes the role allows; `aria-hidden="true"` must never sit on or around focusable elements.
 - `nested-interactive`: never put a link or button inside another. Make a card's outer element a plain container with one real link inside (stretch it with CSS if the whole card should be clickable).
+
+## Checks added for WCAG 2.2 and keyboard, layout and motion
+
+- `target-size`: make buttons and links at least 24 by 24 CSS pixels, or leave 24px of clear space around small ones.
+- `focus-visible` (no visible focus): add `:focus-visible { outline: 2px solid currentColor; outline-offset: 2px }` and never use `outline: none` without a replacement.
+- `focus-hidden` (focus behind a sticky bar): set `scroll-padding-top` on `html` to the sticky header's height; make closed menus and drawers `inert` or `visibility: hidden` so Tab skips them.
+- `keyboard-unreachable` (clickable div): make it a `<button>` or `<a href>`; do not rebuild their behaviour on a div.
+- `positive-tabindex`: use only `tabindex="0"` or `"-1"`; fix the source order instead of forcing a tab order.
+- `reflow` (sideways scroll at 320px): add `min-width: 0` to flex and grid children, `flex-wrap: wrap`, `max-width: 100%` on media and boxes, and put wide tables in a wrapper with `overflow-x: auto`.
+- `text-spacing` (cut-off text): use `min-height` instead of `height` on text boxes, and avoid `overflow: hidden` and line clamps on text.
+- `moving-no-pause`: add a visible pause or stop button for anything that moves for more than 5 seconds, and stop the motion under `@media (prefers-reduced-motion: reduce)`.

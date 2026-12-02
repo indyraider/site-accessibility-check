@@ -1,6 +1,6 @@
 # site-accessibility-check
 
-A Claude Code plugin with one skill. It scans any website for accessibility faults (WCAG 2.0 and 2.1, levels A and AA, using axe-core), tests keyboard focus in menus and dialogs at phone width, and builds a single HTML report with before and after pictures. If you have the site's code, it also guides the fixes.
+A Claude Code plugin with one skill. It scans any website for accessibility faults (WCAG 2.0, 2.1 and 2.2, levels A and AA, using axe-core), tests keyboard focus in menus and dialogs, walks the whole page with Tab, checks reflow at 320px, text spacing and moving content, and builds a single HTML report with before and after pictures. If you have the site's code, it also guides the fixes.
 
 ## Install
 
@@ -27,7 +27,7 @@ Everything runs on your computer. Pages are opened by a local browser, reports a
 
 ## Limits
 
-Automatic checks find only part of the problems. Test key pages yourself with a keyboard and a screen reader.
+Automatic checks find only part of the problems. The report ends with seven checks a person must do with a keyboard and a screen reader.
 
 ## Licence
 

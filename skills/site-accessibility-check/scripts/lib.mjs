@@ -3,8 +3,19 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 export const axeSource = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
-export const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
-export const VIEWPORTS = { 1440: 900, 390: 844 };
+export const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
+export const VIEWPORTS = { 1440: 900, 390: 844, 320: 640 };
+export const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"]),[contenteditable=true]';
+
+// One visibility rule, injected into pages with ctx.addInitScript(SHOWN). A drawer slid off-screen, inert or aria-hidden is not shown.
+// atTop=true skips the vertical viewport test, so items lower on the page still count (horizontal off-screen still excludes).
+export const SHOWN = `window.__shown = (el, atTop) => {
+  if (!el || !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false;
+  const r = el.getBoundingClientRect();
+  if (r.width <= 0 || r.height <= 0 || r.right <= 0 || r.left >= innerWidth) return false;
+  if (!atTop && (r.bottom <= 0 || r.top >= innerHeight)) return false;
+  return !el.closest('[inert],[aria-hidden="true"]');
+};`;
 
 /** --key value pairs; a repeated key becomes an array. */
 export function parseArgs(argv = process.argv.slice(2)) {
